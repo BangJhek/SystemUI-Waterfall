@@ -1,9 +1,8 @@
 package com.custom.systemuiwaterfall;
 
-import android.content.res.Resources;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -11,25 +10,8 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
-    private static final int SIDE_PADDING_PX = 72;
-
-    private static final Set<String> SIDE_PADDING_NAMES = new HashSet<>(Arrays.asList(
-            "notification_side_paddings",
-            "notification_panel_margin_horizontal",
-            "qs_horizontal_margin",
-            "qqs_layout_margin_horizontal",
-            "qs_content_horizontal_padding",
-            "qs_tiles_page_horizontal_margin",
-            "qs_footer_horizontal_margin",
-            "qs_header_horizontal_padding",
-            "status_bar_padding_start",
-            "status_bar_padding_end"
-    ));
-
-    private static final Set<String> PANEL_WIDTH_NAMES = new HashSet<>(Arrays.asList(
-            "qs_panel_width",
-            "notification_panel_width"
-    ));
+    // Jarak pinggir kiri & kanan dalam piksel (64px ≈ 24dp di layar 1080p)
+    private static final int SIDE_PADDING_PX = 64;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -37,26 +19,27 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        XC_MethodHook dimenHook = new XC_MethodHook() {
+        XC_MethodHook viewHook = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                Resources res = (Resources) param.thisObject;
-                int id = (Integer) param.args[0];
                 try {
-                    String name = res.getResourceEntryName(id);
-                    if (SIDE_PADDING_NAMES.contains(name)) {
-                        if (param.getResult() instanceof Float) {
-                            param.setResult((float) SIDE_PADDING_PX);
-                        } else {
-                            param.setResult(SIDE_PADDING_PX);
-                        }
-                    } else if (PANEL_WIDTH_NAMES.contains(name)) {
-                        int screenWidth = res.getDisplayMetrics().widthPixels;
-                        int newWidth = screenWidth - (SIDE_PADDING_PX * 2);
-                        if (param.getResult() instanceof Float) {
-                            param.setResult((float) newWidth);
-                        } else {
-                            param.setResult(newWidth);
+                    View view = (View) param.getClass().getField("thisObject").get(param);
+                    int id = view.getId();
+                    if (id == View.NO_ID) return;
+
+                    Context ctx = view.getContext();
+                    String entryName = ctx.getResources().getResourceEntryName(id);
+
+                    if ("notification_panel".equals(entryName)
+                            || "shared_notification_container".equals(entryName)) {
+                        if (view.getPaddingLeft() != SIDE_PADDING_PX
+                                || view.getPaddingRight() != SIDE_PADDING_PX) {
+                            view.setPadding(
+                                    SIDE_PADDING_PX,
+                                    view.getPaddingTop(),
+                                    SIDE_PADDING_PX,
+                                    view.getPaddingBottom()
+                            );
                         }
                     }
                 } catch (Throwable ignored) {
@@ -65,27 +48,11 @@ public class MainHook implements IXposedHookLoadPackage {
         };
 
         XposedHelpers.findAndHookMethod(
-                "android.content.res.Resources",
+                "android.view.View",
                 lpparam.classLoader,
-                "getDimensionPixelSize",
-                int.class,
-                dimenHook
-        );
-
-        XposedHelpers.findAndHookMethod(
-                "android.content.res.Resources",
-                lpparam.classLoader,
-                "getDimensionPixelOffset",
-                int.class,
-                dimenHook
-        );
-
-        XposedHelpers.findAndHookMethod(
-                "android.content.res.Resources",
-                lpparam.classLoader,
-                "getDimension",
-                int.class,
-                dimenHook
+                "onLayout",
+                boolean.class, int.class, int.class, int.class, int.class,
+                viewHook
         );
     }
 }
