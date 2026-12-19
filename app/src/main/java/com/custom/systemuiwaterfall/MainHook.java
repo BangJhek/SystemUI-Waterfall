@@ -14,7 +14,6 @@ public class MainHook implements IXposedHookLoadPackage {
 
     private static final int SIDE_PADDING_PX = 72;
 
-    // Daftar lengkap nama resource padding/margin horizontal QS & Notifikasi di berbagai versi Android
     private static final Set<String> SIDE_PADDING_NAMES = new HashSet<>(Arrays.asList(
             "notification_side_paddings",
             "notification_panel_margin_horizontal",
@@ -45,7 +44,7 @@ public class MainHook implements IXposedHookLoadPackage {
             @Override
             protected void afterHookedMethod(MethodHookParam param) throws Throwable {
                 Resources res = (Resources) param.thisObject;
-                int id = (int) param.args[0];
+                int id = (Integer) param.args[0];
                 try {
                     String name = res.getResourceEntryName(id);
                     if (SIDE_PADDING_NAMES.contains(name)) {
@@ -63,13 +62,30 @@ public class MainHook implements IXposedHookLoadPackage {
                             param.setResult(newWidth);
                         }
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) {
+                }
             }
         };
 
-        // Hook ketiga method pembaca dimensi
-        XposedHelpers.findAndHookMethod(Resources.class, "getDimensionPixelSize", int.class, dimenHook);
-        XposedHelpers.findAndHookMethod(Resources.class, "getDimensionPixelOffset", int.class, dimenHook);
-        XposedHelpers.findAndHookMethod(Resources.class, "getDimension", int.class, dimenHook);
+        XposedHelpers.findAndHookMethod(
+                Resources.class,
+                "getDimensionPixelSize",
+                int.class,
+                dimenHook
+        );
+
+        XposedHelpers.findAndHookMethod(
+                Resources.class,
+                "getDimensionPixelOffset",
+                int.class,
+                dimenHook
+        );
+
+        XposedHelpers.findAndHookMethod(
+                Resources.class,
+                "getDimension",
+                int.class,
+                dimenHook
+        );
     }
 }
