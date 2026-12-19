@@ -1,7 +1,7 @@
 package com.custom.systemuiwaterfall;
 
 import android.view.View;
-import android.view.View.MeasureSpec;
+import java.lang.reflect.Method;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -9,7 +9,6 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
-    // Tambahan jarak kiri-kanan di luar 41px bawaan (44px tambahan -> total ~85px dari tepi layar)
     private static final int EXTRA_SIDE_PADDING_PX = 44;
 
     @Override
@@ -18,7 +17,6 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        // 1. Perkecil lebar kanvas AndroidComposeView sebelum Compose menghitung ukuran tile QS
         XposedHelpers.findAndHookMethod(
                 "androidx.compose.ui.platform.AndroidComposeView",
                 lpparam.classLoader,
@@ -27,18 +25,18 @@ public class MainHook implements IXposedHookLoadPackage {
                 int.class,
                 new XC_MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
                         try {
                             View view = (View) param.getClass().getField("thisObject").get(param);
-                            Object[] args = (Object[]) param.getClass().getField("args").get(param);
-                            int widthSpec = (Integer) args[0];
+                            int measuredWidth = view.getMeasuredWidth();
+                            int measuredHeight = view.getMeasuredHeight();
 
-                            int mode = MeasureSpec.getMode(widthSpec);
-                            int width = MeasureSpec.getSize(widthSpec);
-
-                            if (width > 500) {
-                                int newWidth = width - (EXTRA_SIDE_PADDING_PX * 2);
-                                args[0] = MeasureSpec.makeMeasureSpec(newWidth, mode);
+                            if (measuredWidth > 500) {
+                                int newWidth = measuredWidth - (EXTRA_SIDE_PADDING_PX * 2);
+                                Method setMeasuredDim = View.class.getDeclaredMethod(
+                                        "setMeasuredDimension", int.class, int.class);
+                                setMeasuredDim.setAccessible(true);
+                                setMeasuredDim.invoke(view, newWidth, measuredHeight);
                                 view.setTranslationX(EXTRA_SIDE_PADDING_PX);
                             }
                         } catch (Throwable ignored) {
