@@ -1,8 +1,7 @@
 package com.custom.systemuiwaterfall;
 
-import android.content.Context;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.View.MeasureSpec;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -10,8 +9,8 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
-    // Jarak pinggir kiri & kanan dalam piksel (64px ≈ 24dp di layar 1080p)
-    private static final int SIDE_PADDING_PX = 64;
+    // Tambahan jarak kiri-kanan di luar 41px bawaan (44px tambahan -> total ~85px dari tepi layar)
+    private static final int EXTRA_SIDE_PADDING_PX = 44;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -19,40 +18,33 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        XC_MethodHook viewHook = new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                try {
-                    View view = (View) param.getClass().getField("thisObject").get(param);
-                    int id = view.getId();
-                    if (id == View.NO_ID) return;
+        // 1. Perkecil lebar kanvas AndroidComposeView sebelum Compose menghitung ukuran tile QS
+        XposedHelpers.findAndHookMethod(
+                "androidx.compose.ui.platform.AndroidComposeView",
+                lpparam.classLoader,
+                "onMeasure",
+                int.class,
+                int.class,
+                new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                        try {
+                            View view = (View) param.getClass().getField("thisObject").get(param);
+                            Object[] args = (Object[]) param.getClass().getField("args").get(param);
+                            int widthSpec = (Integer) args[0];
 
-                    Context ctx = view.getContext();
-                    String entryName = ctx.getResources().getResourceEntryName(id);
+                            int mode = MeasureSpec.getMode(widthSpec);
+                            int width = MeasureSpec.getSize(widthSpec);
 
-                    if ("notification_panel".equals(entryName)
-                            || "shared_notification_container".equals(entryName)) {
-                        if (view.getPaddingLeft() != SIDE_PADDING_PX
-                                || view.getPaddingRight() != SIDE_PADDING_PX) {
-                            view.setPadding(
-                                    SIDE_PADDING_PX,
-                                    view.getPaddingTop(),
-                                    SIDE_PADDING_PX,
-                                    view.getPaddingBottom()
-                            );
+                            if (width > 500) {
+                                int newWidth = width - (EXTRA_SIDE_PADDING_PX * 2);
+                                args[0] = MeasureSpec.makeMeasureSpec(newWidth, mode);
+                                view.setTranslationX(EXTRA_SIDE_PADDING_PX);
+                            }
+                        } catch (Throwable ignored) {
                         }
                     }
-                } catch (Throwable ignored) {
                 }
-            }
-        };
-
-        XposedHelpers.findAndHookMethod(
-                "android.view.View",
-                lpparam.classLoader,
-                "onLayout",
-                boolean.class, int.class, int.class, int.class, int.class,
-                viewHook
         );
     }
 }
