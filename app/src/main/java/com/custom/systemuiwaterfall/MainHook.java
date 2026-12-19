@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.Set;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
@@ -38,8 +37,6 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        XposedBridge.log("SystemUIWaterfall: Hook aktif di com.android.systemui");
-
         XC_MethodHook dimenHook = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) throws Throwable {
@@ -68,21 +65,24 @@ public class MainHook implements IXposedHookLoadPackage {
         };
 
         XposedHelpers.findAndHookMethod(
-                Resources.class,
+                "android.content.res.Resources",
+                lpparam.classLoader,
                 "getDimensionPixelSize",
                 int.class,
                 dimenHook
         );
 
         XposedHelpers.findAndHookMethod(
-                Resources.class,
+                "android.content.res.Resources",
+                lpparam.classLoader,
                 "getDimensionPixelOffset",
                 int.class,
                 dimenHook
         );
 
         XposedHelpers.findAndHookMethod(
-                Resources.class,
+                "android.content.res.Resources",
+                lpparam.classLoader,
                 "getDimension",
                 int.class,
                 dimenHook
