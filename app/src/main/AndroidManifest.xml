@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://android.com">
     <application
-        android:label="SystemUI Waterfall"
-        android:hasCode="true">
+        android:label="SystemUI Waterfall">
         <meta-data
             android:name="xposedmodule"
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="Efek Waterfall Cutout khusus panel QS SystemUI tanpa memotong keyboard" />
+            android:value="Waterfall Cutout khusus panel QS SystemUI" />
         <meta-data
             android:name="xposedminversion"
             android:value="82" />
